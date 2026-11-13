@@ -491,6 +491,62 @@ router.get('/admin/search', async (req,res)=>{
   }
 });
 
+// ── SET ACCOMPANYING TRAVELER ─────────────────────────────────────────────
+router.post('/admin/set-traveler', verifyAdmin, async (req, res) => {
+  try {
+    const {
+      entry_permit_ref, has_traveler, traveler_name, traveler_relationship,
+      traveler_nationality, traveler_dob, traveler_passport_number, traveler_passport_expiry
+    } = req.body;
+
+    const result = await pool.query(
+      `UPDATE applicants
+       SET has_traveler = $1,
+           traveler_name = $2,
+           traveler_relationship = $3,
+           traveler_nationality = $4,
+           traveler_dob = $5,
+           traveler_passport_number = $6,
+           traveler_passport_expiry = $7
+       WHERE entry_permit_ref = $8
+       RETURNING *`,
+      [has_traveler, traveler_name || null, traveler_relationship || null,
+       traveler_nationality || null, traveler_dob || null,
+       traveler_passport_number || null, traveler_passport_expiry || null,
+       entry_permit_ref]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Applicant not found' });
+    res.json({ success: true, applicant: result.rows[0] });
+  } catch (error) {
+    console.error('Set traveler error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ── ENABLE / DISABLE TRAVELER PERMIT SLIP DOWNLOAD ────────────────────────
+router.post('/admin/set-traveler-permit', verifyAdmin, async (req, res) => {
+  try {
+    const { entry_permit_ref, traveler_permit_downloadable, traveler_permit_url } = req.body;
+
+    if (traveler_permit_downloadable && !traveler_permit_url) {
+      return res.status(400).json({ success: false, message: 'Slip URL is required to enable download' });
+    }
+
+    const result = await pool.query(
+      `UPDATE applicants
+       SET traveler_permit_downloadable = $1,
+           traveler_permit_url = $2
+       WHERE entry_permit_ref = $3
+       RETURNING *`,
+      [traveler_permit_downloadable, traveler_permit_url || null, entry_permit_ref]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Applicant not found' });
+    res.json({ success: true, applicant: result.rows[0] });
+  } catch (error) {
+    console.error('Set traveler permit error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
 
 // GET ALL APPLICANTS
 router.get('/admin/applicants', async(req,res)=>{
