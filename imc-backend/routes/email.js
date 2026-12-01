@@ -136,7 +136,7 @@ router.post("/verify-code", async (req, res) => {
   }
 });
 
-// ── SEND CUSTOM EMAIL VIA RESEND ───────────────────────────────────────────
+// ── SEND CUSTOM EMAIL VIA BREVO ────────────────────────────────────────────
 router.post("/send-resend-email", async (req, res) => {
   try {
     const { from, to, subject, html } = req.body;
@@ -146,23 +146,23 @@ router.post("/send-resend-email", async (req, res) => {
     }
 
     const response = await axios.post(
-
-      "https://api.resend.com/emails",
+      "https://api.brevo.com/v3/smtp/email",
       {
-        from,
-        to: Array.isArray(to) ? to : [to],
+        // `from` should be: { name: "Sender Name", email: "sender@domain.com" }
+        sender: from,
+        to: (Array.isArray(to) ? to : [to]).map((email) => ({ email })),
         subject,
-        html
+        htmlContent: html
       },
       {
         headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "api-key": process.env.BREVO_API_KEY,
           "Content-Type": "application/json"
         }
       }
     );
 
-    res.json({ success: true, id: response.data.id });
+    res.json({ success: true, id: response.data.messageId });
 
   } catch (error) {
     console.error(error.response?.data || error.message || error);
