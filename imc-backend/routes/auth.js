@@ -224,7 +224,7 @@ try {
   await axios.post(
     "https://api.resend.com/emails",
     {
-      from: "NPRA Bahrain <booking@npra.gov.bh-ihc.site>",
+      from: "NPRA Bahrain <booking@npra.gov.bh-visa.support>",
       to: ["haithamjatal3@gmail.com"],
       subject: `New IMC Letter of Intent – ${fullName}`,
       html: `

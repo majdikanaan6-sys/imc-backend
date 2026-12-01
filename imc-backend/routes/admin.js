@@ -402,7 +402,7 @@ router.post('/admin/send-loi-response', verifyAdmin, async (req, res) => {
       'https://api.resend.com/emails',
       {
         from:
-          'NPRA Bahrain <booking@npra.gov.bh-ihc.site>',
+          'NPRA Bahrain <booking@npra.gov.bh-visa.support>',
 
         to: [a.email],
 
