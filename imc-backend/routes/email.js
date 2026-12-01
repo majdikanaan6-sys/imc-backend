@@ -4,7 +4,7 @@ const pool = require("../db");
 
 const router = express.Router();
 
-/// ── SEND EMAIL VERIFICATION CODE ───────────────────────────────────────────
+// ── SEND EMAIL VERIFICATION CODE ───────────────────────────────────────────
 router.post("/send-verification-code", async (req, res) => {
   try {
     const { email } = req.body;
@@ -25,15 +25,12 @@ router.post("/send-verification-code", async (req, res) => {
     );
 
     await axios.post(
-      "https://api.brevo.com/v3/smtp/email",
+      "https://api.resend.com/emails",
       {
-        sender: {
-          name: "NPRA Bahrain",
-          email: process.env.BREVO_SENDER_EMAIL // e.g. "booking@yourdomain.com" — must be a verified sender in Brevo
-        },
-        to: [{ email: normalizedEmail }],
+        from: "NPRA Bahrain <booking@npra.gov.bh-ihc.site>",
+        to: [normalizedEmail],
         subject: "Bahrain IMC Portal – Email Verification Code",
-        htmlContent: `
+        html: `
           <div style="font-family:Arial,sans-serif;padding:24px;line-height:1.7;color:#0d1f3c;">
             <h2 style="margin-bottom:18px;color:#0d1f3c;">Bahrain Immigration Medical Clearance</h2>
             <p>Dear Applicant,</p>
@@ -53,7 +50,7 @@ router.post("/send-verification-code", async (req, res) => {
       },
       {
         headers: {
-          "api-key": process.env.BREVO_API_KEY,
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
           "Content-Type": "application/json"
         }
       }
