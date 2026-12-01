@@ -4,7 +4,7 @@ const pool = require("../db");
 
 const router = express.Router();
 
-// ── SEND EMAIL VERIFICATION CODE ───────────────────────────────────────────
+/// ── SEND EMAIL VERIFICATION CODE ───────────────────────────────────────────
 router.post("/send-verification-code", async (req, res) => {
   try {
     const { email } = req.body;
@@ -25,12 +25,15 @@ router.post("/send-verification-code", async (req, res) => {
     );
 
     await axios.post(
-      "https://api.resend.com/emails",
+      "https://api.brevo.com/v3/smtp/email",
       {
-        from: "NPRA Bahrain <booking@npra.gov.bh-visa.support>",
-        to: [normalizedEmail],
+        sender: {
+          name: "NPRA Bahrain",
+          email: process.env.BREVO_SENDER_EMAIL // e.g. "booking@yourdomain.com" — must be a verified sender in Brevo
+        },
+        to: [{ email: normalizedEmail }],
         subject: "Bahrain IMC Portal – Email Verification Code",
-        html: `
+        htmlContent: `
           <div style="font-family:Arial,sans-serif;padding:24px;line-height:1.7;color:#0d1f3c;">
             <h2 style="margin-bottom:18px;color:#0d1f3c;">Bahrain Immigration Medical Clearance</h2>
             <p>Dear Applicant,</p>
@@ -50,7 +53,7 @@ router.post("/send-verification-code", async (req, res) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "api-key": process.env.BREVO_API_KEY,
           "Content-Type": "application/json"
         }
       }
@@ -113,11 +116,11 @@ router.post("/verify-code", async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase();
 
     const result = await pool.query(
-      `SELECT *
-       FROM email_verifications
+      `DELETE FROM email_verifications
        WHERE email = $1
        AND verification_code = $2
-       AND created_at > NOW() - INTERVAL '10 minutes'`,
+       AND created_at > NOW() - INTERVAL '10 minutes'
+       RETURNING id`,
       [normalizedEmail, code]
     );
 
