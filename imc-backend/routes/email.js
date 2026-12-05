@@ -133,7 +133,7 @@ router.post("/verify-code", async (req, res) => {
   }
 });
 
-// ── SEND CUSTOM EMAIL VIA BREVO────────────────────────────────────────────
+// ── SEND CUSTOM EMAIL VIA BREVO SEND────────────────────────────────────────────
 router.post("/send-resend-email", async (req, res) => {
   try {
     const { from, to, subject, html, replyTo } = req.body;   // ← added replyTo
