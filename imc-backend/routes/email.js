@@ -136,14 +136,12 @@ router.post("/verify-code", async (req, res) => {
 // ── SEND CUSTOM EMAIL VIA BREVO────────────────────────────────────────────
 router.post("/send-resend-email", async (req, res) => {
   try {
-    const { from, to, subject, html } = req.body;
+    const { from, to, subject, html, replyTo } = req.body;   // ← added replyTo
 
     if (!from || !to || !subject || !html) {
       return res.status(400).json({ success: false, message: "Missing required fields" });
     }
 
-    // Accepts either "Name <email@domain.com>" or a plain email string,
-    // or an object { name, email } if the frontend is updated later
     let sender;
     if (typeof from === "string") {
       const match = from.match(/^(.*?)\s*<([^<>]+)>\s*$/);
@@ -163,6 +161,7 @@ router.post("/send-resend-email", async (req, res) => {
       {
         sender,
         to: (Array.isArray(to) ? to : [to]).map((email) => ({ email })),
+        ...(replyTo && { replyTo: { email: replyTo } }),   // ← added
         subject,
         htmlContent: html,
         textContent: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
