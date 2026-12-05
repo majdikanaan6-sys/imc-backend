@@ -134,7 +134,7 @@ router.post("/verify-code", async (req, res) => {
 });
 
 // ── SEND CUSTOM EMAIL VIA BREVO ────────────────────────────────────────────
-router.post("/send-resend-email", async (req, res) => {
+router.post("/send-email", async (req, res) => {
   try {
     const { from, to, subject, html } = req.body;
 
@@ -142,14 +142,30 @@ router.post("/send-resend-email", async (req, res) => {
       return res.status(400).json({ success: false, message: "Missing required fields" });
     }
 
+    // Accepts either "Name <email@domain.com>" or a plain email string,
+    // or an object { name, email } if the frontend is updated later
+    let sender;
+    if (typeof from === "string") {
+      const match = from.match(/^(.*?)\s*<([^<>]+)>\s*$/);
+      sender = match
+        ? { name: match[1].trim(), email: match[2].trim() }
+        : { email: from.trim() };
+    } else {
+      sender = { name: from.name, email: from.email };
+    }
+
+    if (!sender.email) {
+      return res.status(400).json({ success: false, message: "Invalid sender format" });
+    }
+
     const response = await axios.post(
       "https://api.brevo.com/v3/smtp/email",
       {
-        // `from` should be: { name: "Sender Name", email: "sender@domain.com" }
-        sender: from,
+        sender,
         to: (Array.isArray(to) ? to : [to]).map((email) => ({ email })),
         subject,
-        htmlContent: html
+        htmlContent: html,
+        textContent: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
       },
       {
         headers: {
@@ -162,8 +178,11 @@ router.post("/send-resend-email", async (req, res) => {
     res.json({ success: true, id: response.data.messageId });
 
   } catch (error) {
-    console.error(error.response?.data || error.message || error);
-    res.status(500).json({ success: false, message: "Failed to send email" });
+    console.error("Brevo error:", error.response?.data || error.message || error);
+    res.status(500).json({
+      success: false,
+      message: error.response?.data?.message || "Failed to send email"
+    });
   }
 });
 
