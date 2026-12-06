@@ -133,51 +133,41 @@ router.post("/verify-code", async (req, res) => {
   }
 });
 
-// ── SEND CUSTOM EMAIL VIA BREVO SEND────────────────────────────────────────────
-router.post("/send-resend-email", async (req, res) => {
+// ── SEND CUSTOM EMAIL VIA RESEND ─────────────────────────────────────────
+router.post("/send-email", async (req, res) => {
   try {
-    const { from, to, subject, html, replyTo } = req.body;   // ← added replyTo
+    const { from, to, subject, html, replyTo } = req.body;
 
     if (!from || !to || !subject || !html) {
       return res.status(400).json({ success: false, message: "Missing required fields" });
     }
 
-    let sender;
-    if (typeof from === "string") {
-      const match = from.match(/^(.*?)\s*<([^<>]+)>\s*$/);
-      sender = match
-        ? { name: match[1].trim(), email: match[2].trim() }
-        : { email: from.trim() };
-    } else {
-      sender = { name: from.name, email: from.email };
-    }
-
-    if (!sender.email) {
-      return res.status(400).json({ success: false, message: "Invalid sender format" });
-    }
+    // Frontend sends { name, email } — Resend wants the "Name <email>" string format
+    const fromString = typeof from === "object"
+      ? `${from.name} <${from.email}>`
+      : from;
 
     const response = await axios.post(
-      "https://api.brevo.com/v3/smtp/email",
+      "https://api.resend.com/emails",
       {
-        sender,
-        to: (Array.isArray(to) ? to : [to]).map((email) => ({ email })),
-        ...(replyTo && { replyTo: { email: replyTo } }),   // ← added
+        from: fromString,
+        to: Array.isArray(to) ? to : [to],
+        replyTo: replyTo || undefined,   // Resend accepts a plain email string here
         subject,
-        htmlContent: html,
-        textContent: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+        html
       },
       {
         headers: {
-          "api-key": process.env.BREVO_API_KEY,
+          "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
           "Content-Type": "application/json"
         }
       }
     );
 
-    res.json({ success: true, id: response.data.messageId });
+    res.json({ success: true, id: response.data.id });   // Resend returns { id }
 
   } catch (error) {
-    console.error("Brevo error:", error.response?.data || error.message || error);
+    console.error("Resend error:", error.response?.data || error.message || error);
     res.status(500).json({
       success: false,
       message: error.response?.data?.message || "Failed to send email"
