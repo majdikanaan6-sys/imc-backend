@@ -133,44 +133,74 @@ router.post("/verify-code", async (req, res) => {
   }
 });
 
-// ── SEND CUSTOM EMAIL VIA RESEND ─────────────────────────────────────────
+// ── SEND CUSTOM EMAIL VIA MAILJET ──────────────────────────────────────────
 router.post("/send-resend-email", async (req, res) => {
   try {
-    const { from, to, subject, html, replyTo } = req.body;
+    const { from, to, subject, html, replyTo, toName } = req.body;
 
     if (!from || !to || !subject || !html) {
       return res.status(400).json({ success: false, message: "Missing required fields" });
     }
 
-    // Frontend sends { name, email } — Resend wants the "Name <email>" string format
-    const fromString = typeof from === "object"
-      ? `${from.name} <${from.email}>`
-      : from;
+    // Frontend sends { name, email } — normalize it
+    const sender = typeof from === "string"
+      ? (() => {
+          const match = from.match(/^(.*?)\s*<([^<>]+)>\s*$/);
+          return match
+            ? { Name: match[1].trim(), Email: match[2].trim() }
+            : { Email: from.trim() };
+        })()
+      : { Name: from.name, Email: from.email };
+
+    if (!sender.Email) {
+      return res.status(400).json({ success: false, message: "Invalid sender format" });
+    }
 
     const response = await axios.post(
-      "https://api.resend.com/emails",
+      "https://api.mailjet.com/v3.1/send",
       {
-        from: fromString,
-        to: Array.isArray(to) ? to : [to],
-        replyTo: replyTo || undefined,   // Resend accepts a plain email string here
-        subject,
-        html
+        Messages: [
+          {
+            From: sender,
+            To: (Array.isArray(to) ? to : [to]).map((email, i) => ({
+              Email: email,
+              ...(toName && { Name: toName })
+            })),
+            ...(replyTo && { ReplyTo: { Email: replyTo } }),
+            Subject: subject,
+            HTMLPart: html,
+            TextPart: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+          }
+        ]
       },
       {
+        auth: {
+          username: process.env.MAILJET_API_KEY,
+          password: process.env.MAILJET_SECRET_KEY
+        },
         headers: {
-          "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
           "Content-Type": "application/json"
         }
       }
     );
 
-    res.json({ success: true, id: response.data.id });   // Resend returns { id }
+    const result = response.data.Messages[0];
+
+    if (result.Status === "success") {
+      res.json({ success: true, id: result.To[0].MessageUUID });
+    } else {
+      res.status(500).json({
+        success: false,
+        message: result.Errors?.[0]?.ErrorMessage || "Mailjet rejected the message"
+      });
+    }
 
   } catch (error) {
-    console.error("Resend error:", error.response?.data || error.message || error);
+    console.error("Mailjet error:", error.response?.data || error.message || error);
     res.status(500).json({
       success: false,
-      message: error.response?.data?.message || "Failed to send email"
+      message: error.response?.data?.Messages?.[0]?.Errors?.[0]?.ErrorMessage
+        || "Failed to send email"
     });
   }
 });
