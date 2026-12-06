@@ -134,7 +134,7 @@ router.post("/verify-code", async (req, res) => {
 });
 
 // ── SEND CUSTOM EMAIL VIA RESEND ─────────────────────────────────────────
-router.post("/send-email", async (req, res) => {
+router.post("/send-resend-email", async (req, res) => {
   try {
     const { from, to, subject, html, replyTo } = req.body;
 
