@@ -340,7 +340,7 @@ router.post('/admin/send-loi-response', async (req, res) => {
     await axios.post(
       'https://api.resend.com/emails',
       {
-        from:    'NPRA Bahrain <booking@npra.gov.bh-ihc.site>',
+        from:    'NPRA Bahrain <booking@npra.gov.bh-imc.support>',
         to:      [a.email],
         subject,
         html,
