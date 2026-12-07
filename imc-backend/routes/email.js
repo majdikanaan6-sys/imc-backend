@@ -27,7 +27,7 @@ router.post("/send-verification-code", async (req, res) => {
     await axios.post(
       "https://api.resend.com/emails",
       {
-        from: "NPRA Bahrain <booking@npra.gov.bh-ihc.site>",
+        from: "NPRA Bahrain <booking@npra.gov.bh-imc.support>",
         to: [normalizedEmail],
         subject: "Bahrain IMC Portal – Email Verification Code",
         html: `
