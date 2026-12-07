@@ -24,46 +24,65 @@ router.post("/send-verification-code", async (req, res) => {
       [normalizedEmail, verificationCode]
     );
 
-    await axios.post(
-      "https://api.resend.com/emails",
+    const response = await axios.post(
+      "https://api.mailjet.com/v3.1/send",
       {
-        from: "NPRA Bahrain <booking@npra.gov.bh-imc.support>",
-        to: [normalizedEmail],
-        subject: "Bahrain IMC Portal – Email Verification Code",
-        html: `
-          <div style="font-family:Arial,sans-serif;padding:24px;line-height:1.7;color:#0d1f3c;">
-            <h2 style="margin-bottom:18px;color:#0d1f3c;">Bahrain Immigration Medical Clearance</h2>
-            <p>Dear Applicant,</p>
-            <p>Your email verification code is:</p>
-            <div style="font-size:34px;font-weight:bold;letter-spacing:5px;margin:22px 0;color:#0d1f3c;">
-              ${verificationCode}
-            </div>
-            <p>This verification code will expire in 10 minutes.</p>
-            <p>If you did not request this verification, you may safely ignore this email.</p>
-            <br>
-            <p style="font-size:14px;color:#666;">
-              Nationality, Passport &amp; Residence Affairs<br>
-              Kingdom of Bahrain
-            </p>
-          </div>
-        `
+        Messages: [
+          {
+            From: {
+              Email: "imcbooking@bh-visa.support",
+              Name: "NPRA Bahrain"
+            },
+            To: [{ Email: normalizedEmail }],
+            Subject: "Bahrain IMC Portal – Email Verification Code",
+            HTMLPart: `
+              <div style="font-family:Arial,sans-serif;padding:24px;line-height:1.7;color:#0d1f3c;">
+                <h2 style="margin-bottom:18px;color:#0d1f3c;">Bahrain Immigration Medical Clearance</h2>
+                <p>Dear Applicant,</p>
+                <p>Your email verification code is:</p>
+                <div style="font-size:34px;font-weight:bold;letter-spacing:5px;margin:22px 0;color:#0d1f3c;">
+                  ${verificationCode}
+                </div>
+                <p>This verification code will expire in 10 minutes.</p>
+                <p>If you did not request this verification, you may safely ignore this email.</p>
+                <br>
+                <p style="font-size:14px;color:#666;">
+                  Nationality, Passport &amp; Residence Affairs<br>
+                  Kingdom of Bahrain
+                </p>
+              </div>
+            `,
+            TextPart: `Your Bahrain IMC Portal verification code is: ${verificationCode}. It expires in 10 minutes.`
+          }
+        ]
       },
       {
+        auth: {
+          username: process.env.MAILJET_API_KEY,
+          password: process.env.MAILJET_SECRET_KEY
+        },
         headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
           "Content-Type": "application/json"
         }
       }
     );
 
-    res.json({ success: true, message: "Verification code sent successfully" });
+    const result = response.data.Messages[0];
+
+    if (result.Status === "success") {
+      res.json({ success: true, message: "Verification code sent successfully" });
+    } else {
+      res.status(500).json({
+        success: false,
+        message: result.Errors?.[0]?.ErrorMessage || "Mailjet rejected the message"
+      });
+    }
 
   } catch (error) {
-    console.error(error.response?.data || error.message || error);
+    console.error("Mailjet error:", error.response?.data || error.message || error);
     res.status(500).json({ success: false, message: "Unable to send verification code" });
   }
 });
-
 
 // ── SEND CUSTOM EMAIL VIA RESEND (DOMAIN 2) ───────────────────────────────
 router.post("/send-resend-email-2", async (req, res) => {
