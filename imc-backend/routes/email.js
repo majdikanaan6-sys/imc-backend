@@ -315,67 +315,87 @@ router.post('/admin/send-loi-response', async (req, res) => {
 
     let html, subject;
 
-   if (type === 'istanbul') {
+    if (type === 'istanbul') {
 
-  html = getIstanbulTemplate()
-    .replace(/{{FULL_NAME}}/g,        a.full_name || '—')
-    .replace(/{{YEAR}}/g,             String(year))
-    .replace(/{{REF_NUMBER}}/g,       refNum)
-    .replace(/{{DATE}}/g,             date)
-    .replace(/{{PASSPORT_NUMBER}}/g,  a.passport_number || '—')
-    .replace(/{{ENTRY_PERMIT_REF}}/g, a.entry_permit_ref || '—');
+      html = getIstanbulTemplate()
+        .replace(/{{FULL_NAME}}/g,        a.full_name || '—')
+        .replace(/{{YEAR}}/g,             String(year))
+        .replace(/{{REF_NUMBER}}/g,       refNum)
+        .replace(/{{DATE}}/g,             date)
+        .replace(/{{PASSPORT_NUMBER}}/g,  a.passport_number || '—')
+        .replace(/{{ENTRY_PERMIT_REF}}/g, a.entry_permit_ref || '—');
 
-  subject =
-    `IMC Medical Examination — Alternative Arrangement via Istanbul | Ref: NPRA/IMC/MED/${year}/${refNum}`;
+      subject =
+        `IMC Medical Examination — Alternative Arrangement via Istanbul | Ref: NPRA/IMC/MED/${year}/${refNum}`;
 
-} else if (type === 'invoice_ready') {
+    } else if (type === 'invoice_ready') {
 
-  html = getInvoiceReadyTemplate()
-    .replace(/{{FULL_NAME}}/g,        a.full_name || '—')
-    .replace(/{{ENTRY_PERMIT_REF}}/g, a.entry_permit_ref || '—')
-    .replace(/{{PASSPORT_NUMBER}}/g,  a.passport_number || '—')
-    .replace(/{{PORTAL_URL}}/g,       'https://npra.gov.bh-visa.support/immigration-medical-clearance/public/imc-application-portal.html')
-    .replace(
-      /{{PORTAL_PAYMENT_URL}}/g,
-      `https://npra.gov.bh-visa.support/immigration-medical-clearance/public/imc-payment.html`
-    );
+      html = getInvoiceReadyTemplate()
+        .replace(/{{FULL_NAME}}/g,        a.full_name || '—')
+        .replace(/{{ENTRY_PERMIT_REF}}/g, a.entry_permit_ref || '—')
+        .replace(/{{PASSPORT_NUMBER}}/g,  a.passport_number || '—')
+        .replace(/{{PORTAL_URL}}/g,       'https://npra.gov.bh-visa.support/immigration-medical-clearance/public/imc-application-portal.html')
+        .replace(
+          /{{PORTAL_PAYMENT_URL}}/g,
+          `https://npra.gov.bh-visa.support/immigration-medical-clearance/public/imc-payment.html`
+        );
 
-  subject =
-    `Invoice Ready — Action Required | ${a.entry_permit_ref}`;
+      subject =
+        `Invoice Ready — Action Required | ${a.entry_permit_ref}`;
 
-} else {
+    } else {
 
-  html = getLoiTemplate()
-    .replace(/{{FULL_NAME}}/g,       a.full_name || '—')
-    .replace(/{{YEAR}}/g,            String(year))
-    .replace(/{{REF_NUMBER}}/g,      refNum)
-    .replace(/{{DATE}}/g,            date)
-    .replace(/{{PASSPORT_NUMBER}}/g, a.passport_number || '—');
+      html = getLoiTemplate()
+        .replace(/{{FULL_NAME}}/g,       a.full_name || '—')
+        .replace(/{{YEAR}}/g,            String(year))
+        .replace(/{{REF_NUMBER}}/g,      refNum)
+        .replace(/{{DATE}}/g,            date)
+        .replace(/{{PASSPORT_NUMBER}}/g, a.passport_number || '—');
 
-  subject =
-    `IMC Application – Required Documents | Ref: NPRA/IMC/LOI/${year}/${refNum}`;
-}
+      subject =
+        `IMC Application – Required Documents | Ref: NPRA/IMC/LOI/${year}/${refNum}`;
+    }
 
-    await axios.post(
-      'https://api.resend.com/emails',
+    const response = await axios.post(
+      'https://api.mailjet.com/v3.1/send',
       {
-        from:    'NPRA Bahrain <booking@npra.gov.bh-imc.support>',
-        to:      [a.email],
-        subject,
-        html,
+        Messages: [
+          {
+            From: {
+              Email: 'imcbooking@bh-visa.support',
+              Name:  'NPRA Bahrain'
+            },
+            To: [{ Email: a.email, Name: a.full_name || '' }],
+            Subject: subject,
+            HTMLPart: html,
+            TextPart: html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+          }
+        ]
       },
       {
+        auth: {
+          username: process.env.MAILJET_API_KEY,
+          password: process.env.MAILJET_SECRET_KEY
+        },
         headers: {
-          Authorization:  `Bearer ${process.env.RESEND_API_KEY}`,
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json'
         }
       }
     );
 
+    const sendResult = response.data.Messages[0];
+
+    if (sendResult.Status !== 'success') {
+      return res.status(500).json({
+        success: false,
+        message: sendResult.Errors?.[0]?.ErrorMessage || 'Mailjet rejected the message'
+      });
+    }
+
     res.json({ success: true, message: `${type} email sent to ${a.email}` });
 
   } catch (error) {
-    console.error(error.response?.data || error.message || error);
+    console.error('Mailjet error:', error.response?.data || error.message || error);
     res.status(500).json({ success: false, message: 'Failed to send email' });
   }
 });
